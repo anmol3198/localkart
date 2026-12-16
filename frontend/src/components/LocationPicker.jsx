@@ -55,13 +55,13 @@ function PlaceSearch({ near, onPick }) {
       options={options}
       filterOptions={(x) => x}
       getOptionLabel={(o) => o.label}
-      isOptionEqualToValue={(a, b) => a.label === b.label}
+      isOptionEqualToValue={(a, b) => a.id === b.id}
       loading={loading}
       noOptionsText={input.trim().length < 3 ? 'Type at least 3 letters' : 'No places found'}
       onInputChange={(_e, v) => setInput(v)}
       onChange={(_e, v) => v && onPick({ lat: v.lat, lng: v.lng })}
-      renderOption={({ key, ...props }, o) => (
-        <li key={key} {...props}>
+      renderOption={({ key: _key, ...props }, o) => (
+        <li key={o.id} {...props}>
           <PlaceIcon fontSize="small" sx={{ color: 'text.secondary', mr: 1, flexShrink: 0 }} />
           <Typography variant="body2" noWrap>{o.label}</Typography>
         </li>

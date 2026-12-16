@@ -45,6 +45,39 @@ public class ProductService {
 		return products.saveAndFlush(p);
 	}
 
+	public record BulkResult(int added, List<String> skipped) {
+	}
+
+	/**
+	 * Adds many items at once (starter catalogue or a pasted list). An item with the same name and unit as one the
+	 * shop already has, or repeated in the request, is skipped rather than duplicated.
+	 */
+	@Transactional
+	public BulkResult createAll(UUID shopId, List<ProductRequest> items) {
+		requireEditable(shopId);
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		for (Product p : products.findByShopIdOrderByNameAsc(shopId)) seen.add(key(p.getName(), p.getUnit()));
+		List<Product> toSave = new java.util.ArrayList<>();
+		List<String> skipped = new java.util.ArrayList<>();
+		for (ProductRequest req : items) {
+			Product p = new Product();
+			p.setShopId(shopId);
+			// Bulk adds never carry barcodes; scan items one by one for that.
+			apply(new ProductRequest(req.name(), req.category(), req.price(), req.unit(), req.inStock(), req.description(), null), p);
+			if (!seen.add(key(p.getName(), p.getUnit()))) {
+				skipped.add(p.getName());
+				continue;
+			}
+			toSave.add(p);
+		}
+		products.saveAllAndFlush(toSave);
+		return new BulkResult(toSave.size(), skipped);
+	}
+
+	private static String key(String name, String unit) {
+		return (name.trim() + "|" + (unit == null ? "" : unit.trim())).toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");
+	}
+
 	@Transactional
 	public Product update(UUID shopId, UUID id, ProductRequest req) {
 		requireEditable(shopId);

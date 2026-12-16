@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native'
+import Ionicons from '@expo/vector-icons/Ionicons'
+import { openPrivacy, openTerms } from '../../lib/legal.js'
 import { router, useLocalSearchParams } from 'expo-router'
 import api from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
@@ -17,6 +19,12 @@ export default function SecurityScreen() {
   const { login, logout } = useAuth()
   // forced: logged in with a temporary password from LocalKart, so only "choose a new password" is shown
   const forced = useLocalSearchParams().forced === '1'
+  // Shops staff set up by phone: the owner confirms the Terms themselves along with their new password
+  const [termsPending, setTermsPending] = useState(false)
+  const [agreed, setAgreed] = useState(false)
+  useEffect(() => {
+    if (forced) api.get('/vendor/shop').then((s) => setTermsPending(Boolean(s.termsPending))).catch(() => {})
+  }, [forced])
   const notify = useToast()
   const [form, setForm] = useState(empty)
   const [errors, setErrors] = useState({})
@@ -33,11 +41,12 @@ export default function SecurityScreen() {
     if (!isValidPassword(form.newPassword)) found.newPassword = PASSWORD_MSG
     else if (form.newPassword === form.currentPassword) found.newPassword = 'New password must be different from the current one'
     if (form.confirm !== form.newPassword) found.confirm = "Passwords don't match"
+    if (forced && termsPending && !agreed) found.terms = 'Please accept the Terms of Use and Privacy Policy'
     setErrors(found)
     if (Object.keys(found).length) return
     setBusy('password')
     try {
-      const data = await api.put('/vendor/password', { currentPassword: form.currentPassword, newPassword: form.newPassword })
+      const data = await api.put('/vendor/password', { currentPassword: form.currentPassword, newPassword: form.newPassword, acceptTerms: forced && termsPending ? agreed : undefined })
       await login(data.token)
       setForm(empty)
       notify('Password changed. Other devices were logged out')
@@ -96,6 +105,20 @@ export default function SecurityScreen() {
             </View>
           ) : null}
           <PasswordField label="Confirm new password" value={form.confirm} onChangeText={set('confirm')} autoComplete="new-password" error={errors.confirm} />
+          {forced && termsPending ? (
+            <View style={{ gap: 4 }}>
+              <Pressable onPress={() => { setAgreed(!agreed); setErrors({ ...errors, terms: undefined }) }} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}
+                accessibilityRole="checkbox" accessibilityState={{ checked: agreed }}>
+                <Ionicons name={agreed ? 'checkbox' : 'square-outline'} size={24} color={errors.terms ? colors.danger : agreed ? colors.primary : colors.textMuted} />
+                <Text style={{ flex: 1, color: colors.text, fontSize: 14, lineHeight: 20 }}>
+                  I own this shop or am allowed to list it, and I agree to LocalKart’s{' '}
+                  <Text style={{ color: colors.primary, fontWeight: '700', textDecorationLine: 'underline' }} onPress={openTerms}>Terms of Use</Text> and{' '}
+                  <Text style={{ color: colors.primary, fontWeight: '700', textDecorationLine: 'underline' }} onPress={openPrivacy}>Privacy Policy</Text>.
+                </Text>
+              </Pressable>
+              {errors.terms ? <Text style={{ color: colors.danger, fontSize: 12, marginLeft: 34 }}>{errors.terms}</Text> : null}
+            </View>
+          ) : null}
           <Button icon="lock-closed" title="Change password" loading={busy === 'password'} onPress={changePassword} />
         </Section>
 

@@ -663,6 +663,86 @@ class LocalkartApiApplicationTests {
 	}
 
 	@Test
+	void ownersCanAddManyItemsFromStarterListOrPastedText() throws Exception {
+		String auth = "Bearer " + registerShop("bulk.owner@example.com");
+		mvc.perform(get("/api/vendor/products/starter").header("Authorization", auth))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.category").value("Grocery"))
+				.andExpect(jsonPath("$.items.length()").value(org.hamcrest.Matchers.greaterThan(20)))
+				.andExpect(jsonPath("$.categories").value(org.hamcrest.Matchers.hasItem("Pharmacy")));
+		mvc.perform(get("/api/vendor/products/starter?category=Hardware").header("Authorization", auth))
+				.andExpect(jsonPath("$.items[0].name").exists());
+
+		mvc.perform(post("/api/vendor/products/parse").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"text\":\"Toor dal 1kg - 150\\nBread\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].name").value("Toor dal"))
+				.andExpect(jsonPath("$[0].price").value(150))
+				.andExpect(jsonPath("$[1].problem").value("No price found"));
+
+		String body = """
+				{"items":[{"name":"Toor dal","unit":"1 kg","price":150,"category":"Staples"},
+				          {"name":"Sugar","unit":"kg","price":46},
+				          {"name":"sugar","unit":"KG","price":47}]}""";
+		mvc.perform(post("/api/vendor/products/bulk").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.added").value(2))
+				.andExpect(jsonPath("$.skipped[0]").value("sugar"));
+		// Sending them again adds nothing new
+		mvc.perform(post("/api/vendor/products/bulk").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(jsonPath("$.added").value(0));
+		mvc.perform(get("/api/vendor/products").header("Authorization", auth)).andExpect(jsonPath("$.length()").value(2));
+
+		// Every item is still validated, and anonymous callers are refused
+		mvc.perform(post("/api/vendor/products/bulk").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"items\":[{\"name\":\"Free\",\"price\":-1}]}")).andExpect(status().isBadRequest());
+		mvc.perform(post("/api/vendor/products/bulk").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"items\":[]}")).andExpect(status().isBadRequest());
+		mvc.perform(get("/api/vendor/products/starter")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void staffCanSetUpAShopForAnOwnerByPhone() throws Exception {
+		String setup = """
+				{"ownerName":"Ramesh Gupta","email":"Ramesh.Phone@Example.com","shopName":"Gupta General Store","phone":"9876501111",
+				 "address":"14 Station Road, Market","lat":13.3010,"lng":77.9010,"category":"Grocery","ownerAgreed":%s,"goLive":true}""";
+		mvc.perform(post("/api/admin/shops").contentType(MediaType.APPLICATION_JSON).content(setup.formatted("true"))).andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/admin/shops").header("Authorization", admin()).contentType(MediaType.APPLICATION_JSON).content(setup.formatted("false")))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("agreed")));
+
+		String res = mvc.perform(post("/api/admin/shops").header("Authorization", admin()).contentType(MediaType.APPLICATION_JSON).content(setup.formatted("true")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.email").value("ramesh.phone@example.com"))
+				.andReturn().getResponse().getContentAsString();
+		String shopId = JsonPath.read(res, "$.shopId");
+		String temp = JsonPath.read(res, "$.login.temporaryPassword");
+		mvc.perform(post("/api/admin/shops").header("Authorization", admin()).contentType(MediaType.APPLICATION_JSON).content(setup.formatted("true")))
+				.andExpect(status().isConflict());
+
+		// Live straight away for customers
+		mvc.perform(get("/api/shops/" + shopId)).andExpect(status().isOk());
+
+		// Owner's first login: must pick a password and confirm the Terms themselves
+		String token = "Bearer " + JsonPath.read(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"email\":\"ramesh.phone@example.com\",\"password\":\"" + temp + "\"}"))
+				.andExpect(jsonPath("$.shop.mustChangePassword").value(true))
+				.andExpect(jsonPath("$.shop.termsPending").value(true))
+				.andReturn().getResponse().getContentAsString(), "$.token");
+		mvc.perform(put("/api/vendor/password").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"currentPassword\":\"" + temp + "\",\"newPassword\":\"ramesh2026\"}"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Please accept the Terms of Use and Privacy Policy"));
+		mvc.perform(put("/api/vendor/password").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"currentPassword\":\"" + temp + "\",\"newPassword\":\"ramesh2026\",\"acceptTerms\":true}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.shop.mustChangePassword").value(false))
+				.andExpect(jsonPath("$.shop.termsPending").value(false));
+		org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+				"SELECT terms_version FROM shops WHERE id = ?::uuid", String.class, shopId)).isEqualTo(com.localkart.auth.Legal.TERMS_VERSION);
+		org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+				"SELECT count(*) FROM audit_log WHERE action = 'SHOP_SET_UP' AND target_id = ?", Integer.class, shopId)).isEqualTo(1);
+	}
+
+	@Test
 	void publicBrowsingIsRateLimitedPerVisitor() throws Exception {
 		for (int i = 0; i < 600; i++) {
 			mvc.perform(get("/api/meta").with(r -> { r.setRemoteAddr("10.2.0.1"); return r; })).andExpect(status().isOk());

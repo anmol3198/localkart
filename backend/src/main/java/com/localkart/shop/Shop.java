@@ -68,6 +68,11 @@ public class Shop {
 	private Instant termsAcceptedAt;
 	private String termsVersion;
 
+	/** No agreement on record, or only one staff recorded by phone: the owner should confirm the Terms themselves. */
+	public boolean isTermsPending() {
+		return termsAcceptedAt == null || termsVersion == null || termsVersion.endsWith(com.localkart.auth.Legal.VERBAL_SUFFIX);
+	}
+
 	public boolean isApproved() {
 		return status == ShopStatus.APPROVED;
 	}

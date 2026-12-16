@@ -8,6 +8,7 @@ import MenuIcon from '@mui/icons-material/Menu'
 import DashboardIcon from '@mui/icons-material/SpaceDashboard'
 import FactCheckIcon from '@mui/icons-material/FactCheck'
 import StorefrontIcon from '@mui/icons-material/Storefront'
+import AddBusinessIcon from '@mui/icons-material/AddBusiness'
 import HistoryIcon from '@mui/icons-material/History'
 import GroupIcon from '@mui/icons-material/Group'
 import LogoutIcon from '@mui/icons-material/Logout'
@@ -44,6 +45,7 @@ export default function AdminLayout() {
     { to: '/admin', label: 'Dashboard', icon: <DashboardIcon />, end: true },
     { to: '/admin/review', label: 'Review queue', icon: <Badge color="secondary" badgeContent={pending} max={99}><FactCheckIcon /></Badge> },
     { to: '/admin/shops', label: 'All shops', icon: <StorefrontIcon /> },
+    { to: '/admin/setup', label: 'Set up a shop', icon: <AddBusinessIcon /> },
     { to: '/admin/audit', label: 'Audit log', icon: <HistoryIcon /> },
     ...(isSuper ? [{ to: '/admin/admins', label: 'Admins', icon: <GroupIcon /> }] : []),
   ]

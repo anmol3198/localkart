@@ -28,9 +28,46 @@ import jakarta.validation.groups.Default;
 public class VendorProductController {
 
 	private final ProductService productService;
+	private final StarterCatalog starter;
+	private final com.localkart.shop.ShopRepository shops;
 
-	public VendorProductController(ProductService productService) {
+	public VendorProductController(ProductService productService, StarterCatalog starter, com.localkart.shop.ShopRepository shops) {
 		this.productService = productService;
+		this.starter = starter;
+		this.shops = shops;
+	}
+
+	public record StarterResponse(String category, List<String> categories, List<StarterCatalog.Item> items) {
+	}
+
+	/** Common items for the shop's category (or the one asked for), to add in one tap. */
+	@GetMapping("/starter")
+	public StarterResponse starter(@AuthenticationPrincipal Jwt jwt, @org.springframework.web.bind.annotation.RequestParam(required = false) String category) {
+		String c = category != null && !category.isBlank() ? category
+				: shops.findById(shopId(jwt)).map(com.localkart.shop.Shop::getCategory).orElse("Grocery");
+		return new StarterResponse(c, starter.categories(), starter.forCategory(c));
+	}
+
+	public record PasteRequest(@jakarta.validation.constraints.NotBlank(message = "Paste your item list first")
+			@jakarta.validation.constraints.Size(max = 20000, message = "That list is too long; paste up to 100 items at a time") String text) {
+	}
+
+	/** Reads a pasted price list into rows to review. Saves nothing. */
+	@PostMapping("/parse")
+	public List<ItemListParser.Row> parse(@Valid @RequestBody PasteRequest req) {
+		return ItemListParser.parse(req.text());
+	}
+
+	public record BulkRequest(
+			@jakarta.validation.constraints.NotEmpty(message = "Pick at least one item")
+			@jakarta.validation.constraints.Size(max = 100, message = "Add up to 100 items at a time") List<@Valid ProductRequest> items) {
+	}
+
+	@PostMapping("/bulk")
+	@ResponseStatus(HttpStatus.CREATED)
+	public ProductService.BulkResult createAll(@AuthenticationPrincipal Jwt jwt,
+			@Validated({ OnCreate.class, Default.class }) @RequestBody BulkRequest req) {
+		return productService.createAll(shopId(jwt), req.items());
 	}
 
 	@GetMapping

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Alert, Box, Button, Card, CircularProgress, LinearProgress, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, Checkbox, CircularProgress, FormControlLabel, FormHelperText, LinearProgress, Link, Stack, Typography } from '@mui/material'
+import { Link as RouterLink } from 'react-router-dom'
 import LockResetIcon from '@mui/icons-material/LockReset'
 import api, { errorMessage } from '../lib/api.js'
 import { useAuth } from '../lib/auth.jsx'
@@ -15,6 +16,7 @@ export default function SetNewPassword({ shop, onDone }) {
   const [errors, setErrors] = useState({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [agreed, setAgreed] = useState(false)
   const set = (key) => (e) => { setForm({ ...form, [key]: e.target.value }); setErrors({ ...errors, [key]: undefined }); setError('') }
   const strength = passwordStrength(form.next)
 
@@ -25,11 +27,12 @@ export default function SetNewPassword({ shop, onDone }) {
     if (!isValidPassword(form.next)) found.next = PASSWORD_MSG
     else if (form.next === form.temp) found.next = 'Choose a password different from the temporary one'
     if (form.confirm !== form.next) found.confirm = "Passwords don't match"
+    if (shop.termsPending && !agreed) found.terms = 'Please accept the Terms of Use and Privacy Policy'
     setErrors(found)
     if (Object.keys(found).length) return
     setBusy(true)
     try {
-      const { data } = await api.put('/vendor/password', { currentPassword: form.temp, newPassword: form.next })
+      const { data } = await api.put('/vendor/password', { currentPassword: form.temp, newPassword: form.next, acceptTerms: shop.termsPending ? agreed : undefined })
       login(data.token)
       onDone(data.shop)
     } catch (err) {
@@ -70,6 +73,20 @@ export default function SetNewPassword({ shop, onDone }) {
           </Box>
           <PasswordField label="Confirm new password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')}
             error={Boolean(errors.confirm)} helperText={errors.confirm} />
+          {shop.termsPending && (
+            <Box>
+              <FormControlLabel
+                control={<Checkbox checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setErrors({ ...errors, terms: undefined }) }} />}
+                label={<Typography variant="body2">
+                  I own this shop or am allowed to list it, and I agree to LocalKart’s{' '}
+                  <Link component={RouterLink} to="/terms" target="_blank" rel="noopener">Terms of Use</Link> and{' '}
+                  <Link component={RouterLink} to="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>.
+                </Typography>}
+                sx={{ alignItems: 'flex-start', '& .MuiCheckbox-root': { mt: -0.75 } }}
+              />
+              {errors.terms && <FormHelperText error sx={{ ml: 4 }}>{errors.terms}</FormHelperText>}
+            </Box>
+          )}
           <Button type="submit" variant="contained" size="large" disabled={busy} startIcon={busy ? <CircularProgress size={18} color="inherit" /> : <LockResetIcon />}>
             Save and open dashboard
           </Button>

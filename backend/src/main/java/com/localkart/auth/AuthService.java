@@ -86,6 +86,11 @@ public class AuthService {
 		if (req.currentPassword().equals(req.newPassword())) {
 			throw ApiException.badRequest("New password must be different from the current one");
 		}
+		if (shop.isMustChangePassword() && shop.isTermsPending()) {
+			if (!Boolean.TRUE.equals(req.acceptTerms())) throw ApiException.badRequest("Please accept the Terms of Use and Privacy Policy");
+			shop.setTermsAcceptedAt(java.time.Instant.now());
+			shop.setTermsVersion(Legal.TERMS_VERSION);
+		}
 		attempts.recordSuccess(shop.getEmail());
 		shop.setPasswordHash(passwordEncoder.encode(req.newPassword()));
 		shop.setMustChangePassword(false);

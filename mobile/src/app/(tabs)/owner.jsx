@@ -239,15 +239,19 @@ function Dashboard() {
         </View>
 
         <View style={{ gap: 10 }}>
-          <Text style={type.h2}>Inventory</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={type.h2}>Inventory</Text>
+            {products.length > 0 ? <Button size="sm" variant="outline" icon="flash" title="Quick add" onPress={() => router.push('/owner/quick-add')} /> : null}
+          </View>
           {products.length === 0 ? (
             <Card>
               <EmptyState icon="cube-outline" title="Add the items you sell"
                 message={'Customers search for things like "milk" or "rice" and find shops that have them. Shops with a full list get more calls.'}
                 action={
                   <View style={{ gap: 10, alignSelf: 'stretch' }}>
-                    <Button icon="scan-outline" title="Scan products to add them" onPress={() => router.push('/owner/scan')} />
-                    <Button variant="outline" icon="add" title="Add an item by typing" onPress={() => router.push('/owner/item')} />
+                    <Button icon="flash" title="Quick add common items" onPress={() => router.push('/owner/quick-add')} />
+                    <Button variant="outline" icon="scan-outline" title="Scan products to add them" onPress={() => router.push('/owner/scan')} />
+                    <Button variant="ghost" icon="add" title="Add an item by typing" onPress={() => router.push('/owner/item')} />
                   </View>
                 } />
             </Card>

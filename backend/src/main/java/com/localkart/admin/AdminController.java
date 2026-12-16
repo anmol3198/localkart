@@ -101,6 +101,14 @@ public class AdminController {
 		return shops.reinstate(id, req == null ? null : req.trimmed(), me(jwt));
 	}
 
+	@PostMapping("/shops")
+	@org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+	public AdminShopService.SetupResult setUpShop(@AuthenticationPrincipal Jwt jwt,
+			@org.springframework.validation.annotation.Validated({ com.localkart.common.OnCreate.class, jakarta.validation.groups.Default.class })
+			@RequestBody ShopSetupRequest req) {
+		return shops.setUp(req, me(jwt));
+	}
+
 	@PostMapping("/shops/{id}/reset-password")
 	public AdminShopService.TemporaryPassword resetShopPassword(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
 		return shops.resetPassword(id, me(jwt));

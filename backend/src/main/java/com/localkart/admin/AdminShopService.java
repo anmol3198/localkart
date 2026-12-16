@@ -132,6 +132,42 @@ public class AdminShopService {
 		return new TemporaryPassword(temp, s.getShopName(), s.getOwnerName(), s.getPhone());
 	}
 
+	public record SetupResult(java.util.UUID shopId, String email, TemporaryPassword login) {
+	}
+
+	/**
+	 * Staff set up a shop for an owner who asked by phone. The owner gets a temporary password and must choose their
+	 * own (and confirm the Terms) at the first login. Their verbal agreement is recorded as a "/phone" terms version.
+	 */
+	@Transactional
+	public SetupResult setUp(ShopSetupRequest req, Admin by) {
+		if (shops.existsByEmail(req.getEmail())) {
+			throw new ApiException(org.springframework.http.HttpStatus.CONFLICT, "A shop with this email is already registered");
+		}
+		Shop s = new Shop();
+		s.setOwnerName(req.getOwnerName());
+		s.setEmail(req.getEmail());
+		String temp = temporaryPassword();
+		s.setPasswordHash(passwordEncoder.encode(temp));
+		s.setMustChangePassword(true);
+		com.localkart.shop.ShopService.apply(req, s);
+		Instant now = Instant.now();
+		s.setSubmittedAt(now);
+		s.setTermsAcceptedAt(now);
+		s.setTermsVersion(com.localkart.auth.Legal.TERMS_VERSION + com.localkart.auth.Legal.VERBAL_SUFFIX);
+		if (req.isGoLive()) {
+			s.setStatus(ShopStatus.APPROVED);
+			s.setReviewedAt(now);
+			s.setReviewedBy(by.getEmail());
+		} else {
+			s.setStatus(ShopStatus.PENDING);
+		}
+		s = shops.saveAndFlush(s);
+		audit.log(by, "SHOP_SET_UP", "SHOP", s.getId(), s.getShopName(),
+				"Set up for the owner by phone; owner agreed to the Terms verbally; " + (req.isGoLive() ? "live" : "pending review"));
+		return new SetupResult(s.getId(), s.getEmail(), new TemporaryPassword(temp, s.getShopName(), s.getOwnerName(), s.getPhone()));
+	}
+
 	// Easy to read out on a call: no 0/O, 1/l/I. 10 characters, always with letters and digits (meets the password rules).
 	private String temporaryPassword() {
 		String letters = "abcdefghjkmnpqrstuvwxyz", digits = "23456789", all = letters + digits;

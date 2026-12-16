@@ -41,7 +41,9 @@ public record ShopView(
 		ShopStatus status,
 		String reviewNote,
 		// Owner-only: true after staff issued a temporary password
-		Boolean mustChangePassword) {
+		Boolean mustChangePassword,
+		// Owner-only: true when the owner still has to confirm the Terms themselves
+		Boolean termsPending) {
 
 	public record GeoPoint(String type, double[] coordinates) {
 		static GeoPoint of(double lat, double lng) {
@@ -73,6 +75,7 @@ public record ShopView(
 				matching,
 				owner ? s.getStatus() : null,
 				owner ? s.getReviewNote() : null,
-				owner ? s.isMustChangePassword() : null);
+				owner ? s.isMustChangePassword() : null,
+				owner ? s.isTermsPending() : null);
 	}
 }

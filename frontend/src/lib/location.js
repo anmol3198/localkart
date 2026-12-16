@@ -89,7 +89,8 @@ export async function searchPlaces(query, near = DEFAULT_CENTER, signal) {
     { signal },
   )
   const list = await res.json()
-  return list.map((p) => ({ label: p.display_name, lat: Number(p.lat), lng: Number(p.lon) }))
+  // Different places can share a name, so each gets its own id.
+  return list.map((p, i) => ({ id: String(p.place_id ?? i), label: p.display_name, lat: Number(p.lat), lng: Number(p.lon) }))
 }
 
 export const formatDistance = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`)

@@ -35,6 +35,8 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import Insights from '../components/Insights.jsx'
 import SecuritySettings from '../components/SecuritySettings.jsx'
 import SetNewPassword from '../components/SetNewPassword.jsx'
+import QuickAddItems from '../components/QuickAddItems.jsx'
+import BoltIcon from '@mui/icons-material/Bolt'
 import ShopStatusBanner from '../components/ShopStatusBanner.jsx'
 
 const emptyProduct = { name: '', category: '', price: '', unit: 'piece', inStock: true, description: '', barcode: '' }
@@ -204,6 +206,11 @@ function Inventory({ products, setProducts, reload, notify }) {
   const [editing, setEditing] = useState(null) // null = closed, {} = new
   const [deleting, setDeleting] = useState(null)
   const [missingCode, setMissingCode] = useState(null)
+  const [quick, setQuick] = useState(false)
+  const quickAdded = ({ added, skipped }) => {
+    notify(added ? `${added} item${added === 1 ? '' : 's'} added${skipped.length ? ` (${skipped.length} you already had)` : ''}` : 'You already have all of those items', added ? 'success' : 'info')
+    reload()
+  }
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category))].sort(), [products])
 
@@ -273,11 +280,18 @@ function Inventory({ products, setProducts, reload, notify }) {
         <EmptyState
           icon={<Inventory2Icon />}
           title="Add the items you sell"
-          action={<Button variant="contained" size="large" startIcon={<AddIcon />} onClick={() => setEditing({})}>Add your first item</Button>}
+          action={
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <Button variant="contained" size="large" startIcon={<BoltIcon />} onClick={() => setQuick(true)}>Quick add common items</Button>
+              <Button variant="outlined" size="large" startIcon={<AddIcon />} onClick={() => setEditing({})}>Add one item</Button>
+            </Stack>
+          }
         >
           Shops with a full inventory get more calls — customers search for items like "milk" or "rice" and find shops that have them.
+          Tick common items or paste your price list to add them in a minute.
         </EmptyState>
         <ProductDialog open={editing !== null} initial={editing} categories={categories} onClose={() => setEditing(null)} onSave={save} />
+        <QuickAddItems open={quick} onClose={() => setQuick(false)} onAdded={quickAdded} />
       </Card>
     )
   }
@@ -301,8 +315,12 @@ function Inventory({ products, setProducts, reload, notify }) {
             <ToggleButton value="out">Out{outCount ? ` (${outCount})` : ''}</ToggleButton>
           </ToggleButtonGroup>
         </Stack>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({})}>Add item</Button>
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" startIcon={<BoltIcon />} onClick={() => setQuick(true)}>Quick add</Button>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({})}>Add item</Button>
+        </Stack>
       </Stack>
+      <QuickAddItems open={quick} onClose={() => setQuick(false)} onAdded={quickAdded} />
       {missingCode && (
         <Alert severity="info" icon={<QrCodeScannerIcon />} onClose={() => setMissingCode(null)}
           action={<Button color="inherit" size="small" startIcon={<AddIcon />} onClick={addMissing}>Add it</Button>}>

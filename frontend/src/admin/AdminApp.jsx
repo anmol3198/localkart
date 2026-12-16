@@ -5,6 +5,7 @@ import AdminLogin from './AdminLogin.jsx'
 import AdminLayout from './AdminLayout.jsx'
 import AdminDashboard from './AdminDashboard.jsx'
 import AdminShops from './AdminShops.jsx'
+import AdminSetupShop from './AdminSetupShop.jsx'
 import AdminAudit from './AdminAudit.jsx'
 import AdminUsers from './AdminUsers.jsx'
 
@@ -18,6 +19,7 @@ function Gate() {
         <Route index element={<AdminDashboard />} />
         <Route path="review" element={<AdminShops queue />} />
         <Route path="shops" element={<AdminShops />} />
+        <Route path="setup" element={<AdminSetupShop />} />
         <Route path="audit" element={<AdminAudit />} />
         {isSuper && <Route path="admins" element={<AdminUsers />} />}
         <Route path="*" element={<Navigate to="/admin" replace />} />
